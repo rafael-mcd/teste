@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarefas</title>
+<style>
+  :root {
+    --paper: #f2f3f0;
+    --card: #fbfcfa;
+    --ink: #1b201c;
+    --muted: #6b736c;
+    --rule: #dfe2dd;
+    --accent: #3f6b4a;
+    --flag: #a8552f;
+
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #101310;
+      --card: #181c18;
+      --ink: #e6eae5;
+      --muted: #93a094;
+      --rule: #2a302b;
+      --accent: #7fbf8e;
+      --flag: #e0956b;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #101310;
+    --card: #181c18;
+    --ink: #e6eae5;
+    --muted: #93a094;
+    --rule: #2a302b;
+    --accent: #7fbf8e;
+    --flag: #e0956b;
+  }
+
+  :root[data-theme="light"] {
+    --paper: #f2f3f0;
+    --card: #fbfcfa;
+    --ink: #1b201c;
+    --muted: #6b736c;
+    --rule: #dfe2dd;
+    --accent: #3f6b4a;
+    --flag: #a8552f;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app {
+    min-height: 100dvh;
+    max-width: 30rem;
+    margin: 0 auto;
+    background: var(--card);
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    border-inline: 1px solid var(--rule);
+  }
+
+  /* ---- cabeçalho ---- */
+
+  .top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .top h1 {
+    margin: 0;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .tally {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .tally strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* ---- filtros ---- */
+
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .filters button {
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    min-height: 32px;
+    padding: 0 0.625rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .filters button[aria-pressed="true"] {
+    color: var(--ink);
+    border-color: var(--rule);
+    background: var(--paper);
+  }
+
+  .filters .sweep {
+    margin-inline-start: auto;
+    color: var(--flag);
+  }
+
+  .filters .sweep[hidden] { display: none; }
+
+  .filters button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* ---- lista ---- */
+
+  .list-wrap {
+    overflow-y: auto;
+  }
+
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .task {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 1.25rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .task input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    border: 1.5px solid var(--muted);
+    border-radius: 3px;
+    background: none;
+    cursor: pointer;
+    position: relative;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  .task input:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .task input:checked::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 0.3125rem;
+    height: 0.5625rem;
+    border: solid var(--card);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+
+  .task input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .task label {
+    flex: 1;
+    /* o rótulo carrega a área de toque de 44px, não o checkbox */
+    padding: 0.8125rem 0;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .task.done label {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--muted);
+  }
+
+  .task .drop {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    font-family: var(--sans);
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    border-radius: 2px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .task .drop:active { color: var(--flag); }
+
+  .task .drop:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .task input { transition: none; }
+  }
+
+  /* ---- estado vazio ---- */
+
+  .blank {
+    margin: 0;
+    padding: 3rem 1.25rem;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .blank[hidden] { display: none; }
+
+  /* ---- campo de escrever ---- */
+
+  .compose {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.875rem 1.25rem max(0.875rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rule);
+    background: var(--card);
+  }
+
+  .compose input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--sans);
+    font-size: 1rem; /* 16px evita o zoom automático do iOS ao focar */
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    min-height: 44px;
+    padding: 0 0.75rem;
+  }
+
+  .compose input::placeholder { color: var(--muted); }
+
+  .compose input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    border-color: var(--accent);
+  }
+
+  .compose button {
+    flex: none;
+    font-family: var(--sans);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--card);
+    background: var(--ink);
+    border: 0;
+    border-radius: 3px;
+    min-height: 44px;
+    padding: 0 1.125rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .compose button:active { background: var(--accent); }
+
+  .compose button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .warn {
+    margin: 0;
+    padding: 0.625rem 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    color: var(--flag);
+    border-top: 1px solid var(--rule);
+  }
+
+  .warn[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <h1>Tarefas</h1>
+    <p class="tally" id="tally" aria-live="polite"></p>
+  </header>
+
+  <nav class="filters">
+    <button type="button" data-filter="todas" aria-pressed="true">Todas</button>
+    <button type="button" data-filter="abertas" aria-pressed="false">Abertas</button>
+    <button type="button" data-filter="feitas" aria-pressed="false">Feitas</button>
+    <button type="button" class="sweep" id="sweep" hidden>Limpar feitas</button>
+  </nav>
+
+  <div class="list-wrap">
+    <ul class="list" id="list"></ul>
+    <p class="blank" id="blank" hidden></p>
+  </div>
+
+  <form class="compose" id="compose">
+    <input
+      id="entry"
+      type="text"
+      placeholder="O que precisa ser feito?"
+      autocomplete="off"
+      enterkeyhint="done"
+      maxlength="200"
+      aria-label="Nova tarefa">
+    <button type="submit">Add</button>
+  </form>
+
+  <p class="warn" id="warn" hidden></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "tarefas.v1";
+
+  var listEl = document.getElementById("list");
+  var blankEl = document.getElementById("blank");
+  var tallyEl = document.getElementById("tally");
+  var sweepEl = document.getElementById("sweep");
+  var warnEl = document.getElementById("warn");
+  var formEl = document.getElementById("compose");
+  var entryEl = document.getElementById("entry");
+
+  var tasks = [];
+  var filter = "todas";
+  var canStore = true;
+
+  // ---- persistência ----------------------------------------------------
+  // Modo privado do Safari e armazenamento cheio fazem localStorage lançar.
+  // O app continua funcionando em memória; só avisa que não vai persistir.
+
+  function load() {
+    var raw;
+    try {
+      raw = window.localStorage.getItem(KEY);
+    } catch (e) {
+      canStore = false;
+      warn("Sem acesso ao armazenamento: as tarefas somem ao fechar a aba.");
+      return [];
+    }
+    if (!raw) return [];
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(function (t) { return t && typeof t.text === "string"; })
+        .map(function (t) {
+          return { id: String(t.id || nextId()), text: t.text, done: t.done === true };
+        });
+    } catch (e) {
+      // Dado corrompido não deve travar o app numa tela branca.
+      warn("Dados salvos ilegíveis; comecei uma lista nova.");
+      return [];
+    }
+  }
+
+  function save() {
+    if (!canStore) return;
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(tasks));
+    } catch (e) {
+      canStore = false;
+      warn("Não consegui salvar: o armazenamento está cheio ou bloqueado.");
+    }
+  }
+
+  function warn(msg) {
+    warnEl.textContent = msg;
+    warnEl.hidden = false;
+  }
+
+  var seq = 0;
+  function nextId() {
+    seq += 1;
+    return "t" + seq + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  // ---- render ----------------------------------------------------------
+
+  function visible() {
+    if (filter === "abertas") return tasks.filter(function (t) { return !t.done; });
+    if (filter === "feitas") return tasks.filter(function (t) { return t.done; });
+    return tasks;
+  }
+
+  function render() {
+    var rows = visible();
+
+    listEl.textContent = "";
+    rows.forEach(function (task) {
+      listEl.appendChild(row(task));
+    });
+
+    var open = tasks.filter(function (t) { return !t.done; }).length;
+    var done = tasks.length - open;
+
+    tallyEl.textContent = tasks.length
+      ? open + " aberta" + (open === 1 ? "" : "s") + " de " + tasks.length
+      : "";
+
+    sweepEl.hidden = done === 0;
+
+    if (rows.length === 0) {
+      blankEl.textContent = blankText();
+      blankEl.hidden = false;
+    } else {
+      blankEl.hidden = true;
+    }
+  }
+
+  function blankText() {
+    if (tasks.length === 0) return "Nada por aqui ainda.\nEscreva a primeira tarefa abaixo.";
+    if (filter === "abertas") return "Tudo feito. Nada aberto.";
+    if (filter === "feitas") return "Nenhuma tarefa concluída ainda.";
+    return "";
+  }
+
+  function row(task) {
+    var li = document.createElement("li");
+    li.className = task.done ? "task done" : "task";
+    li.dataset.id = task.id;
+
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = task.done;
+    box.id = "box-" + task.id;
+
+    var label = document.createElement("label");
+    label.htmlFor = box.id;
+    // textContent, nunca innerHTML: o texto vem do usuário.
+    label.textContent = task.text;
+
+    var drop = document.createElement("button");
+    drop.type = "button";
+    drop.className = "drop";
+    drop.textContent = "×";
+    drop.setAttribute("aria-label", "Remover: " + task.text);
+
+    box.addEventListener("change", function () {
+      task.done = box.checked;
+      save();
+      render();
+    });
+
+    drop.addEventListener("click", function () {
+      tasks = tasks.filter(function (t) { return t.id !== task.id; });
+      save();
+      render();
+    });
+
+    li.append(box, label, drop);
+    return li;
+  }
+
+  // ---- ações -----------------------------------------------------------
+
+  formEl.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var text = entryEl.value.trim();
+    if (!text) return;
+    tasks.unshift({ id: nextId(), text: text, done: false });
+    entryEl.value = "";
+    // Mantém o teclado aberto pra escrever várias tarefas em sequência.
+    entryEl.focus();
+    save();
+    render();
+  });
+
+  sweepEl.addEventListener("click", function () {
+    tasks = tasks.filter(function (t) { return !t.done; });
+    save();
+    render();
+  });
+
+  Array.prototype.forEach.call(
+    document.querySelectorAll(".filters button[data-filter]"),
+    function (btn) {
+      btn.addEventListener("click", function () {
+        filter = btn.dataset.filter;
+        Array.prototype.forEach.call(
+          document.querySelectorAll(".filters button[data-filter]"),
+          function (other) {
+            other.setAttribute("aria-pressed", String(other === btn));
+          }
+        );
+        render();
+      });
+    }
+  );
+
+  tasks = load();
+  render();
+})();
+</script>
+
+</body>
+</html>
