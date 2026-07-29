@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NF-e recebidas</title>
+<style>
+  :root {
+    --paper: #f2f3f0;
+    --card: #fbfcfa;
+    --ink: #1b201c;
+    --muted: #6b736c;
+    --rule: #dfe2dd;
+    --accent: #3f6b4a;
+    --flag: #a8552f;
+    --danger: #a33a35;
+
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #101310;
+      --card: #181c18;
+      --ink: #e6eae5;
+      --muted: #93a094;
+      --rule: #2a302b;
+      --accent: #7fbf8e;
+      --flag: #e0956b;
+      --danger: #e08b86;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #101310;
+    --card: #181c18;
+    --ink: #e6eae5;
+    --muted: #93a094;
+    --rule: #2a302b;
+    --accent: #7fbf8e;
+    --flag: #e0956b;
+    --danger: #e08b86;
+  }
+
+  :root[data-theme="light"] {
+    --paper: #f2f3f0;
+    --card: #fbfcfa;
+    --ink: #1b201c;
+    --muted: #6b736c;
+    --rule: #dfe2dd;
+    --accent: #3f6b4a;
+    --flag: #a8552f;
+    --danger: #a33a35;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app {
+    min-height: 100dvh;
+    max-width: 34rem;
+    margin: 0 auto;
+    background: var(--card);
+    display: grid;
+    grid-template-rows: auto auto auto 1fr auto;
+    border-inline: 1px solid var(--rule);
+  }
+
+  /* ---- cabeçalho ---- */
+
+  .top {
+    padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .top h1 {
+    margin: 0;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .who {
+    margin: 0.25rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .tally {
+    margin: 0.75rem 0 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .tally .sum {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  /* ---- busca e ordem ---- */
+
+  .seek {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .seek input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--sans);
+    font-size: 1rem; /* 16px evita o zoom automático do iOS ao focar */
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    min-height: 44px;
+    padding: 0 0.75rem;
+  }
+
+  .seek input::placeholder { color: var(--muted); }
+
+  .seek input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    border-color: var(--accent);
+  }
+
+  .seek button {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .seek button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* ---- filtros ---- */
+
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--rule);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar { display: none; }
+
+  .filters button {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    min-height: 32px;
+    padding: 0 0.625rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    white-space: nowrap;
+  }
+
+  .filters button[aria-pressed="true"] {
+    color: var(--ink);
+    border-color: var(--rule);
+    background: var(--paper);
+  }
+
+  .filters button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .filters .count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+  }
+
+  /* ---- lista ---- */
+
+  .list-wrap { overflow-y: auto; }
+
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .nota { border-bottom: 1px solid var(--rule); }
+
+  .nota > .head {
+    display: block;
+    width: 100%;
+    text-align: start;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0.8125rem 1.25rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .nota > .head:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .line1 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  .emit {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .cash {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .line2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.3125rem;
+  }
+
+  .facts {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .badge {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 0.625rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 0.1875rem 0.375rem;
+    white-space: nowrap;
+  }
+
+  .badge.pendente { color: var(--flag); border-color: currentColor; }
+  .badge.confirmada { color: var(--accent); border-color: currentColor; }
+  .badge.desconhecida,
+  .badge.nao_realizada { color: var(--danger); border-color: currentColor; }
+
+  .nota.cancelada .emit,
+  .nota.cancelada .cash {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--danger);
+  }
+
+  /* ---- detalhe ---- */
+
+  .detail {
+    padding: 0 1.25rem 1rem;
+    background: var(--paper);
+    border-top: 1px solid var(--rule);
+  }
+
+  .detail[hidden] { display: none; }
+
+  .detail dl {
+    margin: 0;
+    padding: 0.875rem 0 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.4375rem 0.875rem;
+  }
+
+  .detail dt {
+    font-family: var(--mono);
+    font-size: 0.625rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 0.125rem;
+  }
+
+  .detail dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .detail .acts {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+  }
+
+  .detail .acts button {
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    min-height: 40px;
+    padding: 0 0.75rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .detail .acts button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .detail .said {
+    margin: 0.5rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    color: var(--muted);
+    min-height: 1rem;
+  }
+
+  /* ---- estados ---- */
+
+  .blank {
+    margin: 0;
+    padding: 3rem 1.25rem;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--muted);
+    white-space: pre-line;
+  }
+
+  .blank[hidden] { display: none; }
+
+  .foot {
+    margin: 0;
+    padding: 0.625rem 1.25rem max(0.625rem, env(safe-area-inset-bottom));
+    font-family: var(--mono);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    border-top: 1px solid var(--rule);
+  }
+
+  .foot.aviso { color: var(--flag); }
+  .foot[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <h1>NF-e recebidas</h1>
+    <p class="who" id="who"></p>
+    <p class="tally">
+      <span id="tally" aria-live="polite"></span>
+      <span class="sum" id="sum"></span>
+    </p>
+  </header>
+
+  <div class="seek">
+    <input
+      id="seek"
+      type="search"
+      placeholder="Emitente, CNPJ, número ou chave"
+      autocomplete="off"
+      enterkeyhint="search"
+      aria-label="Buscar nota">
+    <button type="button" id="order" aria-label="Alternar ordenação">Data ↓</button>
+  </div>
+
+  <nav class="filters" id="filters" aria-label="Filtrar por manifestação"></nav>
+
+  <div class="list-wrap">
+    <ul class="list" id="list"></ul>
+    <p class="blank" id="blank" hidden></p>
+  </div>
+
+  <p class="foot" id="foot" hidden></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // A interface só lê. O token da Focus NFe nunca chega ao navegador: quem fala
+  // com a API é scripts/buscar-nfes.mjs, que grava este arquivo.
+  var FONTE = "dados/nfes-recebidas.json";
+
+  var whoEl = document.getElementById("who");
+  var tallyEl = document.getElementById("tally");
+  var sumEl = document.getElementById("sum");
+  var seekEl = document.getElementById("seek");
+  var orderEl = document.getElementById("order");
+  var filtersEl = document.getElementById("filters");
+  var listEl = document.getElementById("list");
+  var blankEl = document.getElementById("blank");
+  var footEl = document.getElementById("foot");
+
+  var notas = [];
+  var filtro = "todas";
+  var busca = "";
+  var ordem = "data";
+  var abertas = Object.create(null);
+  var carregando = true;
+
+  var MANIFESTOS = [
+    { chave: "todas", rotulo: "Todas" },
+    { chave: "pendente", rotulo: "Sem manif." },
+    { chave: "ciencia", rotulo: "Ciência" },
+    { chave: "confirmada", rotulo: "Confirmada" },
+    { chave: "desconhecida", rotulo: "Desconhec." },
+    { chave: "nao_realizada", rotulo: "Não realiz." }
+  ];
+
+  var ROTULO_MANIFESTO = {
+    pendente: "Sem manifestação",
+    ciencia: "Ciência da operação",
+    confirmada: "Operação confirmada",
+    desconhecida: "Desconhecimento",
+    nao_realizada: "Operação não realizada"
+  };
+
+  var dinheiro = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
+
+  // ---- normalização ------------------------------------------------------
+  // Os nomes de campo da Focus NFe variam entre versões e entre o resumo e a
+  // nota completa. Em vez de fixar um nome só, cada campo aceita uma lista de
+  // apelidos: o primeiro que vier preenchido vale.
+
+  function pega(obj, nomes) {
+    for (var i = 0; i < nomes.length; i++) {
+      var v = obj[nomes[i]];
+      if (v !== undefined && v !== null && v !== "") return v;
+    }
+    return null;
+  }
+
+  function texto(v) {
+    return v === null || v === undefined ? "" : String(v);
+  }
+
+  function numero(v) {
+    if (v === null || v === undefined || v === "") return null;
+    // A API devolve valores como string ("1234.56"); vírgula aparece em
+    // exportações feitas à mão.
+    var n = typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
+    return isFinite(n) ? n : null;
+  }
+
+  function data(v) {
+    var s = texto(v);
+    // "2026-07-10", "2026-07-10T14:02:00-03:00" ou "10/07/2026".
+    var iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3]);
+    var br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (br) return new Date(+br[3], +br[2] - 1, +br[1]);
+    return null;
+  }
+
+  function manifesto(v) {
+    var s = texto(v).toLowerCase();
+    if (!s) return "pendente";
+    if (s.indexOf("desconhec") >= 0) return "desconhecida";
+    if (s.indexOf("nao_realizada") >= 0 || s.indexOf("não realizada") >= 0) return "nao_realizada";
+    if (s.indexOf("confirm") >= 0) return "confirmada";
+    if (s.indexOf("ciencia") >= 0 || s.indexOf("ciência") >= 0) return "ciencia";
+    return "pendente";
+  }
+
+  var seq = 0;
+
+  function normalizar(bruta) {
+    var chave = texto(pega(bruta, ["chave_nfe", "chave", "chave_acesso", "chave_nfe_referenciada"]));
+    seq += 1;
+
+    return {
+      id: chave || "n" + seq,
+      chave: chave,
+      numero: texto(pega(bruta, ["numero", "numero_nfe", "nnf"])),
+      serie: texto(pega(bruta, ["serie", "serie_nfe"])),
+      emitente: texto(pega(bruta, [
+        "nome_emitente", "razao_social_emitente", "nome_fantasia_emitente", "emitente"
+      ])) || "Emitente não informado",
+      cnpj: texto(pega(bruta, ["cnpj_emitente", "cnpj", "cpf_emitente"])),
+      ie: texto(pega(bruta, ["inscricao_estadual_emitente", "ie_emitente"])),
+      uf: texto(pega(bruta, ["uf_emitente", "uf"])),
+      emissao: data(pega(bruta, ["data_emissao", "dhEmi", "data_emissao_nfe"])),
+      valor: numero(pega(bruta, ["valor_total", "valor_total_nota", "valor_nota_fiscal", "valor"])),
+      manifestacao: manifesto(pega(bruta, [
+        "manifestacao_destinatario", "manifestacao", "situacao_manifestacao", "tipo_manifestacao"
+      ])),
+      situacao: texto(pega(bruta, ["situacao", "status", "situacao_nfe"])).toLowerCase(),
+      tipo: texto(pega(bruta, ["tipo_nota", "tipo_documento", "tipo"])),
+      natureza: texto(pega(bruta, ["natureza_operacao", "natureza"])),
+      protocolo: texto(pega(bruta, ["protocolo", "numero_protocolo", "protocolo_manifestacao"])),
+      digest: texto(pega(bruta, ["digest_value", "digval"]))
+    };
+  }
+
+  // ---- formatação --------------------------------------------------------
+
+  function comoCnpj(v) {
+    var d = texto(v).replace(/\D/g, "");
+    if (d.length === 14) {
+      return d.slice(0, 2) + "." + d.slice(2, 5) + "." + d.slice(5, 8) +
+        "/" + d.slice(8, 12) + "-" + d.slice(12);
+    }
+    if (d.length === 11) {
+      return d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
+    }
+    return texto(v);
+  }
+
+  function comoChave(v) {
+    var d = texto(v).replace(/\D/g, "");
+    return d.length === 44 ? d.replace(/(\d{4})(?=\d)/g, "$1 ") : texto(v);
+  }
+
+  function comoData(d) {
+    if (!d) return "sem data";
+    var dia = String(d.getDate()).padStart(2, "0");
+    var mes = String(d.getMonth() + 1).padStart(2, "0");
+    return dia + "/" + mes + "/" + String(d.getFullYear()).slice(2);
+  }
+
+  function comoDinheiro(n) {
+    return n === null ? "—" : dinheiro.format(n);
+  }
+
+  // ---- seleção -----------------------------------------------------------
+
+  function combina(nota) {
+    if (!busca) return true;
+    var alvo = [
+      nota.emitente,
+      nota.cnpj,
+      nota.cnpj.replace(/\D/g, ""),
+      comoCnpj(nota.cnpj),
+      nota.numero,
+      nota.chave
+    ].join(" ").toLowerCase();
+    // Todo termo tem que aparecer: "acme 1234" acha a nota 1234 da Acme.
+    return busca.split(/\s+/).every(function (termo) {
+      return alvo.indexOf(termo) >= 0;
+    });
+  }
+
+  function visiveis() {
+    var rows = notas.filter(function (n) {
+      return (filtro === "todas" || n.manifestacao === filtro) && combina(n);
+    });
+
+    rows.sort(function (a, b) {
+      if (ordem === "valor") return (b.valor || 0) - (a.valor || 0);
+      var ta = a.emissao ? a.emissao.getTime() : -Infinity;
+      var tb = b.emissao ? b.emissao.getTime() : -Infinity;
+      return tb - ta;
+    });
+
+    return rows;
+  }
+
+  // ---- render ------------------------------------------------------------
+
+  function render() {
+    var rows = visiveis();
+
+    listEl.textContent = "";
+    rows.forEach(function (nota) {
+      listEl.appendChild(linha(nota));
+    });
+
+    var total = rows.reduce(function (soma, n) { return soma + (n.valor || 0); }, 0);
+    tallyEl.textContent = rows.length
+      ? rows.length + (rows.length === 1 ? " nota" : " notas")
+      : "";
+    sumEl.textContent = rows.length ? dinheiro.format(total) : "";
+
+    filtros();
+
+    if (rows.length === 0) {
+      blankEl.textContent = vazio();
+      blankEl.hidden = false;
+    } else {
+      blankEl.hidden = true;
+    }
+  }
+
+  function vazio() {
+    if (carregando) return "Carregando…";
+    if (notas.length === 0) return "Nenhuma nota carregada.\nRode scripts/buscar-nfes.mjs para buscar na Focus NFe.";
+    if (busca) return "Nada encontrado para essa busca.";
+    return "Nenhuma nota com essa manifestação.";
+  }
+
+  function filtros() {
+    var contagem = Object.create(null);
+    notas.forEach(function (n) {
+      contagem[n.manifestacao] = (contagem[n.manifestacao] || 0) + 1;
+    });
+
+    filtersEl.textContent = "";
+    MANIFESTOS.forEach(function (m) {
+      var quantos = m.chave === "todas" ? notas.length : (contagem[m.chave] || 0);
+      // Some o filtro que não tem nota nenhuma, menos o "Todas".
+      if (quantos === 0 && m.chave !== "todas" && filtro !== m.chave) return;
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(filtro === m.chave));
+      btn.append(m.rotulo + " ");
+
+      var n = document.createElement("span");
+      n.className = "count";
+      n.textContent = quantos;
+      btn.appendChild(n);
+
+      btn.addEventListener("click", function () {
+        filtro = m.chave;
+        render();
+      });
+
+      filtersEl.appendChild(btn);
+    });
+  }
+
+  function linha(nota) {
+    var li = document.createElement("li");
+    li.className = "nota" + (nota.situacao === "cancelada" ? " cancelada" : "");
+
+    var painelId = "d-" + nota.id.replace(/[^\w-]/g, "");
+    var aberta = abertas[nota.id] === true;
+
+    var head = document.createElement("button");
+    head.type = "button";
+    head.className = "head";
+    head.setAttribute("aria-expanded", String(aberta));
+    head.setAttribute("aria-controls", painelId);
+
+    var l1 = document.createElement("div");
+    l1.className = "line1";
+
+    var emit = document.createElement("span");
+    emit.className = "emit";
+    // textContent, nunca innerHTML: o nome vem da API.
+    emit.textContent = nota.emitente;
+
+    var cash = document.createElement("span");
+    cash.className = "cash";
+    cash.textContent = comoDinheiro(nota.valor);
+
+    l1.append(emit, cash);
+
+    var l2 = document.createElement("div");
+    l2.className = "line2";
+
+    var facts = document.createElement("span");
+    facts.className = "facts";
+    facts.textContent = [
+      comoData(nota.emissao),
+      nota.numero ? "nº " + nota.numero + (nota.serie ? "/" + nota.serie : "") : "",
+      comoCnpj(nota.cnpj)
+    ].filter(Boolean).join(" · ");
+
+    var badge = document.createElement("span");
+    badge.className = "badge " + nota.manifestacao;
+    badge.textContent = MANIFESTOS.filter(function (m) {
+      return m.chave === nota.manifestacao;
+    }).map(function (m) { return m.rotulo; })[0] || nota.manifestacao;
+
+    l2.append(facts, badge);
+    head.append(l1, l2);
+
+    var detail = detalhe(nota, painelId);
+    detail.hidden = !aberta;
+
+    head.addEventListener("click", function () {
+      var agora = head.getAttribute("aria-expanded") !== "true";
+      head.setAttribute("aria-expanded", String(agora));
+      detail.hidden = !agora;
+      abertas[nota.id] = agora;
+    });
+
+    li.append(head, detail);
+    return li;
+  }
+
+  function detalhe(nota, id) {
+    var box = document.createElement("div");
+    box.className = "detail";
+    box.id = id;
+
+    var dl = document.createElement("dl");
+
+    function item(rotulo, valor) {
+      if (!valor) return;
+      var dt = document.createElement("dt");
+      dt.textContent = rotulo;
+      var dd = document.createElement("dd");
+      dd.textContent = valor;
+      dl.append(dt, dd);
+    }
+
+    item("Chave", comoChave(nota.chave));
+    item("Emitente", comoCnpj(nota.cnpj) + (nota.uf ? " · " + nota.uf : ""));
+    item("Inscr. est.", nota.ie);
+    item("Natureza", nota.natureza);
+    item("Situação", nota.situacao ? nota.situacao : "");
+    item("Manifestação", ROTULO_MANIFESTO[nota.manifestacao]);
+    item("Protocolo", nota.protocolo);
+    item("Digest", nota.digest);
+
+    box.appendChild(dl);
+
+    if (nota.chave) {
+      var acts = document.createElement("div");
+      acts.className = "acts";
+
+      var said = document.createElement("p");
+      said.className = "said";
+
+      var copy = document.createElement("button");
+      copy.type = "button";
+      copy.textContent = "Copiar chave";
+      copy.addEventListener("click", function () {
+        copiar(nota.chave.replace(/\D/g, ""), said);
+      });
+
+      acts.appendChild(copy);
+      box.append(acts, said);
+    }
+
+    return box;
+  }
+
+  // A Clipboard API só existe em contexto seguro (https ou localhost); em
+  // http:// simples ela nem aparece no objeto navigator.
+  function copiar(txt, said) {
+    function ok() { said.textContent = "Chave copiada."; }
+    function falhou() { said.textContent = "Não consegui copiar. Selecione a chave acima."; }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, falhou);
+      return;
+    }
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var deu = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (deu) { ok(); } else { falhou(); }
+    } catch (e) {
+      falhou();
+    }
+  }
+
+  function rodape(msg, aviso) {
+    footEl.textContent = msg;
+    footEl.className = aviso ? "foot aviso" : "foot";
+    footEl.hidden = !msg;
+  }
+
+  // ---- carga -------------------------------------------------------------
+
+  function aplicar(dados) {
+    var lista = Array.isArray(dados) ? dados : (dados && dados.notas) || [];
+    notas = lista.filter(function (n) { return n && typeof n === "object"; }).map(normalizar);
+
+    var cnpj = dados && dados.cnpj ? comoCnpj(dados.cnpj) : "";
+    var periodo = dados && dados.periodo;
+    whoEl.textContent = [
+      cnpj,
+      periodo && periodo.inicial ? periodo.inicial + " a " + (periodo.final || "hoje") : ""
+    ].filter(Boolean).join(" · ");
+  }
+
+  function carregar() {
+    // cache: "no-store" — o JSON é regerado pelo script e o navegador serve a
+    // versão velha se deixar por conta dele.
+    return fetch(FONTE, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  carregar().then(function (dados) {
+    carregando = false;
+    aplicar(dados);
+    var quando = dados && dados.gerado_em ? data(dados.gerado_em) : null;
+    var ambiente = dados && dados.ambiente === "homologacao" ? " · homologação" : "";
+    rodape(
+      "Fonte: " + FONTE + (quando ? " · gerado em " + comoData(quando) : "") + ambiente,
+      dados && dados.ambiente === "homologacao"
+    );
+    render();
+  }, function () {
+    carregando = false;
+    // Sem o JSON não dá pra mostrar nota nenhuma — e inventar dado fiscal
+    // plausível seria pior que a tela vazia. Explica como gerar o arquivo.
+    aplicar({ notas: [] });
+    rodape("Sem " + FONTE + ". Gere o arquivo: FOCUS_NFE_TOKEN=... node scripts/buscar-nfes.mjs --cnpj SEU_CNPJ", true);
+    render();
+  });
+
+  // ---- eventos -----------------------------------------------------------
+
+  seekEl.addEventListener("input", function () {
+    busca = seekEl.value.trim().toLowerCase();
+    render();
+  });
+
+  orderEl.addEventListener("click", function () {
+    ordem = ordem === "data" ? "valor" : "data";
+    orderEl.textContent = ordem === "data" ? "Data ↓" : "Valor ↓";
+    render();
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
