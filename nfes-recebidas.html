@@ -301,10 +301,12 @@
   .badge.pendente { color: var(--flag); border-color: currentColor; }
   .badge.confirmada { color: var(--accent); border-color: currentColor; }
   .badge.desconhecida,
-  .badge.nao_realizada { color: var(--danger); border-color: currentColor; }
+  .badge.nao_realizada,
+  .badge.morto { color: var(--danger); border-color: currentColor; }
+  .badge.cc { color: var(--flag); border-color: currentColor; }
 
-  .nota.cancelada .emit,
-  .nota.cancelada .cash {
+  .nota.morta .emit,
+  .nota.morta .cash {
     color: var(--muted);
     text-decoration: line-through;
     text-decoration-color: var(--danger);
@@ -466,21 +468,48 @@
   var abertas = Object.create(null);
   var carregando = true;
 
-  var MANIFESTOS = [
-    { chave: "todas", rotulo: "Todas" },
-    { chave: "pendente", rotulo: "Sem manif." },
-    { chave: "ciencia", rotulo: "Ciência" },
-    { chave: "confirmada", rotulo: "Confirmada" },
-    { chave: "desconhecida", rotulo: "Desconhec." },
-    { chave: "nao_realizada", rotulo: "Não realiz." }
+  var ESTADOS = [
+    { chave: "pendente", curto: "Sem manif.", longo: "Sem manifestação" },
+    { chave: "ciencia", curto: "Ciência", longo: "Ciência da operação" },
+    { chave: "confirmada", curto: "Confirmada", longo: "Operação confirmada" },
+    { chave: "desconhecida", curto: "Desconhec.", longo: "Desconhecimento da operação" },
+    { chave: "nao_realizada", curto: "Não realiz.", longo: "Operação não realizada" }
   ];
 
-  var ROTULO_MANIFESTO = {
-    pendente: "Sem manifestação",
-    ciencia: "Ciência da operação",
-    confirmada: "Operação confirmada",
-    desconhecida: "Desconhecimento",
-    nao_realizada: "Operação não realizada"
+  // "Pendentes" é o recorte que a própria API usa (?pendente=1): sem manifesto
+  // ou só com ciência, ou seja, faltando o manifesto final. É o que precisa de
+  // ação, então vem primeiro.
+  var FILTROS = [
+    { chave: "todas", rotulo: "Todas", casa: function () { return true; } },
+    {
+      chave: "pendentes",
+      rotulo: "Pendentes",
+      casa: function (n) {
+        return n.manifestacao === "pendente" || n.manifestacao === "ciencia";
+      }
+    }
+  ].concat(ESTADOS.map(function (e) {
+    return {
+      chave: e.chave,
+      rotulo: e.curto,
+      casa: function (n) { return n.manifestacao === e.chave; }
+    };
+  }));
+
+  function rotulo(estado, campo) {
+    for (var i = 0; i < ESTADOS.length; i++) {
+      if (ESTADOS[i].chave === estado) return ESTADOS[i][campo];
+    }
+    return estado;
+  }
+
+  // Código de UF do IBGE, os dois primeiros dígitos da chave de acesso.
+  var UFS = {
+    "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP",
+    "17": "TO", "21": "MA", "22": "PI", "23": "CE", "24": "RN", "25": "PB",
+    "26": "PE", "27": "AL", "28": "SE", "29": "BA", "31": "MG", "32": "ES",
+    "33": "RJ", "35": "SP", "41": "PR", "42": "SC", "43": "RS", "50": "MS",
+    "51": "MT", "52": "GO", "53": "DF"
   };
 
   var dinheiro = new Intl.NumberFormat("pt-BR", {
@@ -523,9 +552,11 @@
     return null;
   }
 
+  // A API manda "nulo" quando não houve manifestação; os demais valores são
+  // ciencia, confirmacao, desconhecimento e nao_realizada.
   function manifesto(v) {
     var s = texto(v).toLowerCase();
-    if (!s) return "pendente";
+    if (!s || s === "nulo") return "pendente";
     if (s.indexOf("desconhec") >= 0) return "desconhecida";
     if (s.indexOf("nao_realizada") >= 0 || s.indexOf("não realizada") >= 0) return "nao_realizada";
     if (s.indexOf("confirm") >= 0) return "confirmada";
@@ -533,33 +564,58 @@
     return "pendente";
   }
 
+  function booleano(v) {
+    return v === true || texto(v).toLowerCase() === "true";
+  }
+
+  // O resumo não traz número nem série — eles estão dentro da chave de acesso,
+  // junto com a UF e o modelo. Sem isso a lista não tem como se referir à nota
+  // do jeito que aparece no papel.
+  //
+  //   cUF(2) AAMM(4) CNPJ(14) mod(2) série(3) número(9) tpEmis(1) cNF(8) DV(1)
+  function daChave(chave) {
+    var d = texto(chave).replace(/\D/g, "");
+    if (d.length !== 44) return { numero: "", serie: "", uf: "", modelo: "" };
+    return {
+      uf: UFS[d.slice(0, 2)] || "",
+      modelo: d.slice(20, 22),
+      serie: String(parseInt(d.slice(22, 25), 10)),
+      numero: String(parseInt(d.slice(25, 34), 10))
+    };
+  }
+
   var seq = 0;
 
   function normalizar(bruta) {
-    var chave = texto(pega(bruta, ["chave_nfe", "chave", "chave_acesso", "chave_nfe_referenciada"]));
+    var chave = texto(pega(bruta, ["chave_nfe", "chave", "chave_acesso"]));
+    var partes = daChave(chave);
     seq += 1;
 
     return {
       id: chave || "n" + seq,
       chave: chave,
-      numero: texto(pega(bruta, ["numero", "numero_nfe", "nnf"])),
-      serie: texto(pega(bruta, ["serie", "serie_nfe"])),
+      numero: partes.numero,
+      serie: partes.serie,
+      uf: partes.uf,
+      modelo: partes.modelo,
       emitente: texto(pega(bruta, [
-        "nome_emitente", "razao_social_emitente", "nome_fantasia_emitente", "emitente"
+        "nome_emitente", "razao_social_emitente", "emitente"
       ])) || "Emitente não informado",
-      cnpj: texto(pega(bruta, ["cnpj_emitente", "cnpj", "cpf_emitente"])),
-      ie: texto(pega(bruta, ["inscricao_estadual_emitente", "ie_emitente"])),
-      uf: texto(pega(bruta, ["uf_emitente", "uf"])),
-      emissao: data(pega(bruta, ["data_emissao", "dhEmi", "data_emissao_nfe"])),
-      valor: numero(pega(bruta, ["valor_total", "valor_total_nota", "valor_nota_fiscal", "valor"])),
-      manifestacao: manifesto(pega(bruta, [
-        "manifestacao_destinatario", "manifestacao", "situacao_manifestacao", "tipo_manifestacao"
-      ])),
-      situacao: texto(pega(bruta, ["situacao", "status", "situacao_nfe"])).toLowerCase(),
-      tipo: texto(pega(bruta, ["tipo_nota", "tipo_documento", "tipo"])),
-      natureza: texto(pega(bruta, ["natureza_operacao", "natureza"])),
-      protocolo: texto(pega(bruta, ["protocolo", "numero_protocolo", "protocolo_manifestacao"])),
-      digest: texto(pega(bruta, ["digest_value", "digval"]))
+      documento: texto(pega(bruta, ["documento_emitente", "cnpj_emitente", "cpf_emitente"])),
+      destinatario: texto(pega(bruta, ["cnpj_destinatario"])),
+      emissao: data(pega(bruta, ["data_emissao"])),
+      valor: numero(pega(bruta, ["valor_total"])),
+      manifestacao: manifesto(pega(bruta, ["manifestacao_destinatario", "manifestacao"])),
+      situacao: texto(pega(bruta, ["situacao", "status"])).toLowerCase(),
+      tipo: texto(pega(bruta, ["tipo_nfe", "tipo_nota"])),
+      versao: numero(pega(bruta, ["versao"])),
+      completa: booleano(pega(bruta, ["nfe_completa"])),
+      digest: texto(pega(bruta, ["digest_value"])),
+      ccNumero: texto(pega(bruta, ["numero_carta_correcao"])),
+      ccTexto: texto(pega(bruta, ["carta_correcao"])),
+      ccData: data(pega(bruta, ["data_carta_correcao"])),
+      cancelData: data(pega(bruta, ["data_cancelamento"])),
+      cancelMotivo: texto(pega(bruta, ["justificativa_cancelamento"]))
     };
   }
 
@@ -599,10 +655,11 @@
     if (!busca) return true;
     var alvo = [
       nota.emitente,
-      nota.cnpj,
-      nota.cnpj.replace(/\D/g, ""),
-      comoCnpj(nota.cnpj),
+      nota.documento,
+      comoCnpj(nota.documento),
       nota.numero,
+      nota.serie,
+      nota.uf,
       nota.chave
     ].join(" ").toLowerCase();
     // Todo termo tem que aparecer: "acme 1234" acha a nota 1234 da Acme.
@@ -611,9 +668,16 @@
     });
   }
 
+  function casaFiltro(nota) {
+    for (var i = 0; i < FILTROS.length; i++) {
+      if (FILTROS[i].chave === filtro) return FILTROS[i].casa(nota);
+    }
+    return true;
+  }
+
   function visiveis() {
     var rows = notas.filter(function (n) {
-      return (filtro === "todas" || n.manifestacao === filtro) && combina(n);
+      return casaFiltro(n) && combina(n);
     });
 
     rows.sort(function (a, b) {
@@ -660,21 +724,16 @@
   }
 
   function filtros() {
-    var contagem = Object.create(null);
-    notas.forEach(function (n) {
-      contagem[n.manifestacao] = (contagem[n.manifestacao] || 0) + 1;
-    });
-
     filtersEl.textContent = "";
-    MANIFESTOS.forEach(function (m) {
-      var quantos = m.chave === "todas" ? notas.length : (contagem[m.chave] || 0);
+    FILTROS.forEach(function (f) {
+      var quantos = notas.filter(f.casa).length;
       // Some o filtro que não tem nota nenhuma, menos o "Todas".
-      if (quantos === 0 && m.chave !== "todas" && filtro !== m.chave) return;
+      if (quantos === 0 && f.chave !== "todas" && filtro !== f.chave) return;
 
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.setAttribute("aria-pressed", String(filtro === m.chave));
-      btn.append(m.rotulo + " ");
+      btn.setAttribute("aria-pressed", String(filtro === f.chave));
+      btn.append(f.rotulo + " ");
 
       var n = document.createElement("span");
       n.className = "count";
@@ -682,7 +741,7 @@
       btn.appendChild(n);
 
       btn.addEventListener("click", function () {
-        filtro = m.chave;
+        filtro = f.chave;
         render();
       });
 
@@ -691,8 +750,9 @@
   }
 
   function linha(nota) {
+    var morta = nota.situacao === "cancelada" || nota.situacao === "denegada";
     var li = document.createElement("li");
-    li.className = "nota" + (nota.situacao === "cancelada" ? " cancelada" : "");
+    li.className = "nota" + (morta ? " morta" : "");
 
     var painelId = "d-" + nota.id.replace(/[^\w-]/g, "");
     var aberta = abertas[nota.id] === true;
@@ -725,16 +785,33 @@
     facts.textContent = [
       comoData(nota.emissao),
       nota.numero ? "nº " + nota.numero + (nota.serie ? "/" + nota.serie : "") : "",
-      comoCnpj(nota.cnpj)
+      comoCnpj(nota.documento)
     ].filter(Boolean).join(" · ");
+
+    l2.appendChild(facts);
+
+    // Carta de correção e cancelamento mudam o que a nota diz; ficam visíveis
+    // na lista em vez de só no detalhe.
+    if (nota.ccTexto || nota.ccNumero) {
+      var cc = document.createElement("span");
+      cc.className = "badge cc";
+      cc.textContent = "CC";
+      cc.title = "Tem carta de correção";
+      l2.appendChild(cc);
+    }
+
+    if (morta) {
+      var sit = document.createElement("span");
+      sit.className = "badge morto";
+      sit.textContent = nota.situacao === "denegada" ? "Denegada" : "Cancelada";
+      l2.appendChild(sit);
+    }
 
     var badge = document.createElement("span");
     badge.className = "badge " + nota.manifestacao;
-    badge.textContent = MANIFESTOS.filter(function (m) {
-      return m.chave === nota.manifestacao;
-    }).map(function (m) { return m.rotulo; })[0] || nota.manifestacao;
+    badge.textContent = rotulo(nota.manifestacao, "curto");
+    l2.appendChild(badge);
 
-    l2.append(facts, badge);
     head.append(l1, l2);
 
     var detail = detalhe(nota, painelId);
@@ -768,12 +845,29 @@
     }
 
     item("Chave", comoChave(nota.chave));
-    item("Emitente", comoCnpj(nota.cnpj) + (nota.uf ? " · " + nota.uf : ""));
-    item("Inscr. est.", nota.ie);
-    item("Natureza", nota.natureza);
-    item("Situação", nota.situacao ? nota.situacao : "");
-    item("Manifestação", ROTULO_MANIFESTO[nota.manifestacao]);
-    item("Protocolo", nota.protocolo);
+    item("Emitente", comoCnpj(nota.documento) + (nota.uf ? " · " + nota.uf : ""));
+    item("Nota", nota.numero ? "nº " + nota.numero + " · série " + nota.serie : "");
+    item("Tipo", nota.tipo === "0" ? "Entrada" : nota.tipo === "1" ? "Saída" : "");
+    item("Situação", nota.situacao);
+    item("Manifestação", rotulo(nota.manifestacao, "longo"));
+
+    if (nota.cancelData || nota.cancelMotivo) {
+      item("Cancelada em", comoData(nota.cancelData));
+      item("Justificativa", nota.cancelMotivo);
+    }
+
+    if (nota.ccTexto || nota.ccNumero) {
+      item("Carta corr.", [
+        nota.ccNumero ? "nº " + nota.ccNumero : "",
+        nota.ccData ? comoData(nota.ccData) : ""
+      ].filter(Boolean).join(" · "));
+      item("Correção", nota.ccTexto);
+    }
+
+    // nfe_completa diz se a Focus tem o XML inteiro ou só o resumo que a
+    // receita manda antes da manifestação.
+    item("XML", nota.completa ? "completo" : "só o resumo");
+    item("Versão", nota.versao === null ? "" : String(nota.versao));
     item("Digest", nota.digest);
 
     box.appendChild(dl);
@@ -837,11 +931,13 @@
     var lista = Array.isArray(dados) ? dados : (dados && dados.notas) || [];
     notas = lista.filter(function (n) { return n && typeof n === "object"; }).map(normalizar);
 
-    var cnpj = dados && dados.cnpj ? comoCnpj(dados.cnpj) : "";
-    var periodo = dados && dados.periodo;
+    var filtroApi = (dados && dados.filtro) || {};
     whoEl.textContent = [
-      cnpj,
-      periodo && periodo.inicial ? periodo.inicial + " a " + (periodo.final || "hoje") : ""
+      dados && dados.cnpj ? comoCnpj(dados.cnpj) : "",
+      // O JSON pode ter sido gerado com recorte; sem dizer isso, um total baixo
+      // parece a lista inteira.
+      filtroApi.pendentes ? "só pendentes" : "",
+      filtroApi.pendentes_ciencia ? "só sem ciência" : ""
     ].filter(Boolean).join(" · ");
   }
 
